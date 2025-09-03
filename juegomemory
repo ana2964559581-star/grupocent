@@ -1,0 +1,149 @@
+
+import tkinter as tk
+import random
+import time
+
+# --- Variables globales ---
+jugador_actual = ""
+inicio_tiempo = None
+mejor_tiempo = None
+mejor_jugador = None
+ranking=[]
+
+botones = []
+valores = []
+primera = None
+segunda = None
+bloqueo = False
+
+# --- Ventana principal (inicialmente oculta) ---
+ventana = tk.Tk()
+ventana.withdraw()  # Oculta la ventana principal al inicio
+ventana.title("Juego de Memoria")
+ventana.geometry("800x800")
+ventana.config(bg="lightpink")
+
+# --- Funciones del juego ---
+def generar_valores():
+    colores = ["red", "blue", "green", "yellow"] * 2
+    random.shuffle(colores)
+    return colores
+
+def crear_botones():
+    global botones, valores
+    valores = generar_valores()
+    for i in range(4):  # filas
+        fila = []
+        for j in range(2):  # columnas
+            idx = i*2 + j
+            boton = tk.Button(ventana, text="Anamemory", width=20, height=8,
+                              command=lambda i=idx: revelar(i))
+            boton.grid(row=i, column=j, padx=20, pady=20)
+            fila.append(boton)
+        botones.append(fila)
+
+def revelar(indice):
+    global primera, segunda, bloqueo
+    if bloqueo:
+        return
+
+    fila, col = divmod(indice, 2)
+    boton = botones[fila][col]
+
+    if boton["text"] == "Anamemory":
+        boton.config(text="", bg=valores[indice])
+
+        if primera is None:
+            primera = indice
+        elif segunda is None:
+            segunda = indice
+            comprobar_pareja()
+
+def comprobar_pareja():
+    global primera, segunda, bloqueo
+    fila1, col1 = divmod(primera, 2)
+    fila2, col2 = divmod(segunda, 2)
+
+    if valores[primera] == valores[segunda]:
+        botones[fila1][col1].config(state="disabled")
+        botones[fila2][col2].config(state="disabled")
+        if juego_terminado():
+            finalizar_juego()
+    else:
+        bloqueo = True
+        ventana.after(1000, ocultar, fila1, col1, fila2, col2)
+
+    primera = None
+    segunda = None
+
+def ocultar(f1, c1, f2, c2):
+    global bloqueo
+    botones[f1][c1].config(text="Anamemory", bg="SystemButtonFace")
+    botones[f2][c2].config(text="Anamemory", bg="SystemButtonFace")
+    bloqueo = False
+
+def juego_terminado():
+    for fila in botones:
+        for boton in fila:
+            if boton["state"] == "normal":
+                return False
+    return True
+
+def finalizar_juego():
+    global mejor_tiempo, mejor_jugador, ranking
+    tiempo_final = time.time() - inicio_tiempo
+
+    # Guardar en ranking
+    ranking.append((jugador_actual, tiempo_final))
+    ranking.sort(key=lambda x: x[1])  # Ordenar por tiempo más rápido
+
+    if mejor_tiempo is None or tiempo_final < mejor_tiempo:
+        mejor_tiempo = tiempo_final
+        mejor_jugador = jugador_actual
+
+    final = tk.Toplevel(ventana)
+    final.title("¡Juego Terminado!")
+    final.geometry("400x400")
+    final.config(bg="lightgreen")
+
+    tk.Label(final, text=f"¡Felicidades {jugador_actual}!\nTiempo: {tiempo_final:.2f} segundos", bg="lightgreen").pack(pady=20)
+    tk.Label(final, text=f"Mejor tiempo: {mejor_tiempo:.2f} s\nGanador: {mejor_jugador}", bg="lightgreen").pack(pady=20)
+
+    # Mostrar ranking
+    ranking_texto = "\n".join([f"{i+1}. {nombre}: {tiempo:.2f}s" for i, (nombre, tiempo) in enumerate(ranking)])
+    tk.Label(final, text=f"Ranking:\n{ranking_texto}", bg="lightgreen").pack(pady=20)
+
+
+
+# --- Ventana inicial ---
+def mostrar_inicio():
+    inicio = tk.Toplevel()
+    inicio.title("Bienvenido")
+    inicio.geometry("800x800")
+    inicio.config(bg="lightblue")
+
+    tk.Label(inicio, text="¡Bienvenido al juego de memoria!\nEncuentra todas las parejas.", bg="lightblue").pack(pady=60)
+    tk.Label(inicio, text="Ingresa tu nombre:", bg="lightblue").pack()
+    nombre_entry = tk.Entry(inicio)
+    nombre_entry.pack(pady=5)
+
+    mensaje_error = tk.Label(inicio, text="", fg="red", bg="lightblue")
+    mensaje_error.pack()
+
+    def comenzar():
+        global jugador_actual, inicio_tiempo
+        nombre = nombre_entry.get().strip()
+        if not nombre:
+            mensaje_error.config(text="Debes ingresar un nombre para continuar")
+            return
+        jugador_actual = nombre
+        inicio_tiempo = time.time()
+        inicio.destroy()
+        ventana.deiconify()  # Muestra la ventana principal
+        crear_botones()      # Crea los botones después de iniciar
+
+    tk.Button(inicio, text="Comenzar", command=comenzar).pack(pady=60)
+
+# --- Programa principal ---
+mostrar_inicio()
+ventana.mainloop()
